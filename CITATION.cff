@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this formalisation and credit the underlying work listed in NOTICE137.md."
+title: "Primes occurring exactly once in long products of consecutive integers — a Lean formalisation of the Erdős 137 variant"
+authors:
+  - family-names: Kearney
+    given-names: Steven
+    website: "https://github.com/steven-khimba"
+version: 1.0.0
+license: Apache-2.0
+url: "https://github.com/steven-khimba/open-math-agents/releases/tag/erdos137-v1.0.0"

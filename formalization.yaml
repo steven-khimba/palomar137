@@ -1,0 +1,193 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Erdős Problem 137: exponent-one primes in consecutive products"
+  description: >-
+    Lean 4 proofs that, for every fixed k, every sufficiently long product of
+    consecutive positive integers has at least k distinct prime divisors that
+    occur to exponent exactly one, uniformly in the starting point.  The
+    project proves both open-left and inclusive interval conventions.  It also
+    proves that only finitely many pairs of length at least three and starting
+    offset can have powerful interval product.  This finiteness result does
+    not decide whether any such block exists.
+  authors:
+    - "Steven Kearney"
+  responsible_maintainers:
+    - "Steven Kearney <steven@khimba.ai>"
+  license: "Apache-2.0"
+
+sources:
+  - title: "Erdős Problem 137"
+    contributors:
+      - name: "Paul Erdős"
+        role: "problem proposer"
+      - name: "Thomas Bloom"
+        role: "editor of the Erdős Problems database"
+    id: "https://www.erdosproblems.com/137"
+    type: "web post"
+    relationship: "formalizes"
+    note: >-
+      Source of the powerful-block question and the multiple-prime variant
+      attributed to Erdős.  The submitted multiple-prime target was checked
+      separately by definitional equality against Formal Conjectures commit
+      9097e2f90e66d2f6244209cb1c07f7120d17ec53.
+    author_endorsement: "not-contacted"
+
+  - title: "The abc conjecture - December 11, 2026"
+    id: "https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-abc-conjecture-December-11-2026"
+    type: "article and formal proof"
+    location: "Theorem D and the Lean finite-obstruction theorem"
+    relationship: "adapts"
+    note: >-
+      The project includes and imports the pinned Lean proof of the finite
+      obstruction for abc.  It specializes the obstruction at defect 1/8 to
+      establish a fixed three-term radical estimate.
+    license: "Apache-2.0 (Lean sources)"
+    author_endorsement: "not-contacted"
+
+  - title: "Left to Solve formal developments for Erdős Problem 137"
+    contributors:
+      - name: "FelixDou"
+        role: "Lean proof contributor"
+      - name: "Ciphore"
+        role: "Lean proof contributor"
+      - name: "nathanrblum-lab"
+        role: "Lean proof contributor"
+      - name: "tox5tox5"
+        role: "Lean proof contributor"
+    id: "https://github.com/lefttosolve2/open-math-agents/tree/e123e2b36501ac044cc3c7a538c70b62c26bad82"
+    type: "formal proof development"
+    relationship: "adapts"
+    note: >-
+      Sources for the fixed-window reduction, polynomial-height argument and
+      consecutive-triple estimate.  The bounded-height source is pinned at
+      fb5a90d60bdf8567941b985e519e794c4d5e08a9; full file-level provenance is
+      recorded in NOTICE137.md.
+    license: "Apache-2.0"
+    author_endorsement: "not-contacted"
+
+  - title: "PrimeNumberTheoremAnd"
+    contributors:
+      - name: "Alex Kontorovich"
+        role: "project maintainer"
+      - name: "Michael Stoll"
+        role: "Lean proof author"
+    id: "https://github.com/AlexKontorovich/PrimeNumberTheoremAnd/tree/55270df80721"
+    type: "formal proof development"
+    relationship: "adapts"
+    note: >-
+      Source of substantial quantitative prime-number-theorem infrastructure
+      adapted in Analysis137.lean, Zeta137.lean and Pnt137.lean.
+    license: "Apache-2.0"
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/tree/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/137.lean"
+    relationship: "adapts"
+    note: >-
+      Pinned source of the multiple-prime target.  The submitted statement was
+      checked against it by definitional equality.
+  - id: "https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI"
+    relationship: "builds-on"
+    note: "Pinned source of the proved abc finite obstruction used by the solution."
+
+classification:
+  arxiv:
+    - "math.NT"
+  msc2020:
+    - "11A25"
+    - "11N05"
+
+status:
+  scope: >-
+    The multiple-prime variant of Erdős Problem 137 in both open-left and
+    inclusive interval conventions, plus finiteness of possible powerful
+    blocks of length at least three.  No explicit cutoff is obtained, and the
+    existence or nonexistence of a powerful block is not decided.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  main_results:
+    - declaration: "Erdos137.erdos_137.variants.multiple_powerful_factors"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "Erdos137.erdos_137.variants.inclusive"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "Erdos137.erdos_137.variants.finite_powerful_blocks"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "OpenAI Codex (model version not recorded)"
+      framework: "OpenAI Codex"
+      tool_setup: >-
+        Codex worked in a local Lean project with pinned Mathlib and OpenAI
+        proof sources.  Kernel builds, a separate statement comparison,
+        source-hash checks and axiom audits were used during development.
+      prompting_notes: >-
+        Steven Kearney directed the proof integration, verification and
+        release.  Codex adapted and integrated the credited formal
+        developments through an interactive agent workflow.  Complete prompt
+        transcripts are not included in the repository.
+      cost:
+        hardware: "API-backed model use and a local Apple Silicon Mac"
+  notes: >-
+    The available development record does not establish a reliable wall-time
+    or monetary-cost total, so neither is reported.
+
+fidelity:
+  divergences: >-
+    The multiple-prime target matches the pinned Formal Conjectures declaration
+    by definitional equality.  The inclusive statement is an endpoint-adjusted
+    consequence.  The finite-powerful-block statement formalizes a consequence
+    for the original question but does not settle existence or give an explicit
+    bound.  Intermediate lemmas and exposition are not claimed to match the
+    source developments line by line.
+
+review:
+  status: "self-assessed"
+  notes: >-
+    The original Lean 4.34.1 build checked all three declarations, and its
+    axiom audit reported only propext, Classical.choice and Quot.sound.  The
+    Palomar process independently rebuilds and compares the submitted port.
+
+alignment:
+  namespace: "Erdos137.erdos_137.variants"
+  statements:
+    - source: "Erdős 137 variant: arbitrarily many exponent-one prime factors in long blocks"
+      lean: "Erdos137.erdos_137.variants.multiple_powerful_factors"
+      module: "Solution"
+      status: "proved"
+    - source: "Inclusive-interval form of the multiple-prime result"
+      lean: "Erdos137.erdos_137.variants.inclusive"
+      module: "Solution"
+      status: "proved"
+    - source: "Finiteness of length-offset pairs with powerful block product"
+      lean: "Erdos137.erdos_137.variants.finite_powerful_blocks"
+      module: "Solution"
+      status: "proved"
+
+acknowledgements: >-
+  Steven Kearney used OpenAI Codex to adapt, integrate and check this
+  formalization.  OpenAI's pinned abc development supplies the finite
+  obstruction.  The main argument adapts credited Left to Solve contributions
+  and PrimeNumberTheoremAnd infrastructure.  The reference statement comes
+  from Formal Conjectures.  Lean, Mathlib and all cited contributors retain
+  their respective credits.
