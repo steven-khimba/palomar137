@@ -1,5 +1,10 @@
-import Pnt137
-import Block137
+module
+
+public import Pnt137
+public import Block137
+
+@[expose] public section
+
 /- Preliminaries for counting primes in logarithmically short intervals. -/
 namespace H1ShortPrimes
 

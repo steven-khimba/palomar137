@@ -1,5 +1,9 @@
-import Finite137
-import Mathlib.Data.Nat.Factorization.Basic
+module
+
+public import Finite137
+public import Mathlib.Data.Nat.Factorization.Basic
+
+@[expose] public section
 
 /-!
 # k = 3 reduction for Erdős 137, conditional on `RationalBounds`
