@@ -1,10 +1,5 @@
-module
-
-public import Pnt137
-public import Block137
-
-@[expose] public section
-
+import Pnt137
+import Block137
 /- Preliminaries for counting primes in logarithmically short intervals. -/
 namespace H1ShortPrimes
 
@@ -618,35 +613,232 @@ theorem reciprocal_differences {u : ℕ → ℕ} (hu : StrictMono u) {a h : ℝ}
 
 end H1Divided
 
+/-- Spacing constant for the common denominator: the per-difference-class
+AM-GM factors $\prod_{d=1}^r (d/(r+1-d))^{r+1-d} \le 1$. -/
+noncomputable def classFactor (r : ℕ) : ℝ :=
+  ∏ d ∈ Finset.Ioc 0 r, ((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d)
+
+lemma classFactor_nonneg (r : ℕ) : 0 ≤ classFactor r :=
+  Finset.prod_nonneg fun d _ => by positivity
+
+lemma prod_le_pow_mean_aux {ι : Type*} {s : Finset ι} {a : ι → ℝ}
+    (ha : ∀ i ∈ s, 0 ≤ a i) (hs : s.Nonempty) :
+    ∏ i ∈ s, a i ≤ ((∑ i ∈ s, a i) / (s.card : ℝ)) ^ s.card := by
+  have hcard : 0 < s.card := Finset.card_pos.mpr hs
+  have key := Real.geom_mean_le_arith_mean s (fun _ => (1 : ℝ)) a
+    (fun _ _ => by norm_num)
+    (by simp [Finset.sum_const, hcard])
+    ha
+  simp only [Finset.sum_const, nsmul_eq_mul, mul_one, one_mul, Real.rpow_one] at key
+  have h := pow_le_pow_left₀ (Real.rpow_nonneg (Finset.prod_nonneg ha) _) key s.card
+  rwa [Real.rpow_inv_natCast_pow (Finset.prod_nonneg ha) hcard.ne'] at h
+
+lemma sum_diff_le_aux {u : ℕ → ℕ} {r M : ℕ} (hb : ∀ i ≤ r, u i ≤ M)
+    {d : ℕ} (hd1 : 1 ≤ d) (hdr : d ≤ r) :
+    ∑ i ∈ Finset.range (r + 1 - d), (((u (i + d) : ℕ) : ℝ) - ((u i : ℕ) : ℝ))
+      ≤ (d : ℝ) * (M : ℝ) := by
+  set f : ℕ → ℝ := fun j => ((u j : ℕ) : ℝ) with hf
+  have htop : ∑ j ∈ Finset.Ico (r + 1 - d) (r + 1), f j ≤ (d : ℝ) * (M : ℝ) := by
+    calc _ ≤ ∑ _j ∈ Finset.Ico (r + 1 - d) (r + 1), (M : ℝ) :=
+          Finset.sum_le_sum fun j hj => by
+            have hj2 := Finset.mem_Ico.mp hj
+            show ((u j : ℕ) : ℝ) ≤ (M : ℝ)
+            exact_mod_cast hb j (by omega)
+      _ = (d : ℝ) * (M : ℝ) := by
+          have hcard : (r + 1) - (r + 1 - d) = d := by omega
+          rw [Finset.sum_const, Nat.card_Ico, hcard]
+          simp [nsmul_eq_mul]
+  have hbot : 0 ≤ ∑ j ∈ Finset.range d, f j :=
+    Finset.sum_nonneg fun j _ => Nat.cast_nonneg _
+  have h1 : ∑ i ∈ Finset.range (r + 1 - d), f (i + d)
+      = ∑ j ∈ Finset.Ico d (r + 1), f j := by
+    rw [Finset.sum_Ico_eq_sum_range]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [add_comm]
+  have h2 : ∑ j ∈ Finset.range (r + 1), f j
+      = ∑ j ∈ Finset.range d, f j + ∑ j ∈ Finset.Ico d (r + 1), f j :=
+    (Finset.sum_range_add_sum_Ico f (by omega)).symm
+  have h3 : ∑ j ∈ Finset.range (r + 1), f j
+      = ∑ j ∈ Finset.range (r + 1 - d), f j + ∑ j ∈ Finset.Ico (r + 1 - d) (r + 1), f j :=
+    (Finset.sum_range_add_sum_Ico f (by omega)).symm
+  show ∑ i ∈ Finset.range (r + 1 - d), (f (i + d) - f i) ≤ (d : ℝ) * (M : ℝ)
+  rw [Finset.sum_sub_distrib]
+  linarith [htop, hbot, h1, h2, h3]
+
+lemma class_prod_le {u : ℕ → ℕ} {r M : ℕ} (hu : StrictMono u) (hb : ∀ i ≤ r, u i ≤ M)
+    {d : ℕ} (hd : d ∈ Finset.Ioc 0 r) :
+    ∏ i ∈ Finset.range (r + 1 - d), (((u (i + d) - u i : ℕ)) : ℝ)
+      ≤ (((d : ℝ) * (M : ℝ)) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d) := by
+  obtain ⟨hd0, hdr⟩ := Finset.mem_Ioc.mp hd
+  have hnn : ∀ i ∈ Finset.range (r + 1 - d), (0 : ℝ) ≤ (((u (i + d) - u i : ℕ)) : ℝ) :=
+    fun i _ => Nat.cast_nonneg _
+  have hsne : (Finset.range (r + 1 - d)).Nonempty :=
+    Finset.nonempty_range_iff.mpr (by omega)
+  have hsum : ∑ i ∈ Finset.range (r + 1 - d), (((u (i + d) - u i : ℕ)) : ℝ)
+      ≤ (d : ℝ) * (M : ℝ) := by
+    calc ∑ i ∈ Finset.range (r + 1 - d), (((u (i + d) - u i : ℕ)) : ℝ)
+        = ∑ i ∈ Finset.range (r + 1 - d), (((u (i + d) : ℕ) : ℝ) - ((u i : ℕ) : ℝ)) :=
+          Finset.sum_congr rfl fun i _ =>
+            Nat.cast_sub (hu.monotone (Nat.le_add_right i d))
+      _ ≤ (d : ℝ) * (M : ℝ) := sum_diff_le_aux hb hd0 hdr
+  have hpos : (0 : ℝ) < ((r + 1 - d : ℕ) : ℝ) := by exact_mod_cast (by omega : 0 < r + 1 - d)
+  calc ∏ i ∈ Finset.range (r + 1 - d), (((u (i + d) - u i : ℕ)) : ℝ)
+      ≤ ((∑ i ∈ Finset.range (r + 1 - d), (((u (i + d) - u i : ℕ)) : ℝ))
+          / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d) := by
+        simpa only [Finset.card_range] using prod_le_pow_mean_aux hnn hsne
+    _ ≤ (((d : ℝ) * (M : ℝ)) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d) :=
+        pow_le_pow_left₀ (div_nonneg (Finset.sum_nonneg hnn) (Nat.cast_nonneg _))
+          ((div_le_div_iff_of_pos_right hpos).mpr hsum) _
+
+lemma classFactor_factor_le_one {r d : ℕ} (hd : d ∈ Finset.Ioc 0 r) :
+    ((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d)
+      * (((r + 1 - d : ℕ) : ℝ) / (d : ℝ)) ^ d ≤ 1 := by
+  obtain ⟨hd0, hdr⟩ := Finset.mem_Ioc.mp hd
+  set e : ℕ := r + 1 - d with he
+  have hed : d + e = r + 1 := by omega
+  have hdpos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast hd0
+  have hepos : (0 : ℝ) < (e : ℝ) := by
+    have : 0 < e := by omega
+    exact_mod_cast this
+  by_cases hde : d ≤ e
+  · have ht0 : (0 : ℝ) ≤ (d : ℝ) / (e : ℝ) := div_nonneg hdpos.le hepos.le
+    have ht1 : (d : ℝ) / (e : ℝ) ≤ 1 := by
+      rw [div_le_one hepos]
+      exact_mod_cast hde
+    have hfactor : ((d : ℝ) / (e : ℝ)) ^ e * (((e : ℝ)) / (d : ℝ)) ^ d
+        = ((d : ℝ) / (e : ℝ)) ^ (e - d) := by
+      nth_rewrite 2 [show e = (e - d) + d from (Nat.sub_add_cancel hde).symm]
+      rw [pow_add]
+      have hdne : (d : ℝ) ≠ 0 := hdpos.ne'
+      have hene : (e : ℝ) ≠ 0 := hepos.ne'
+      field_simp
+      rw [← mul_pow]
+      have h1 : ((d : ℝ) / (e : ℝ)) * ((e : ℝ) / (d : ℝ)) = 1 := by field_simp
+      rw [h1, one_pow]
+    rw [hfactor]
+    exact pow_le_one₀ ht0 ht1
+  · have hlt : e < d := by omega
+    have hs0 : (0 : ℝ) ≤ (e : ℝ) / (d : ℝ) := div_nonneg hepos.le hdpos.le
+    have hs1 : (e : ℝ) / (d : ℝ) ≤ 1 := by
+      rw [div_le_one hdpos]
+      exact_mod_cast hlt.le
+    have hfactor : ((d : ℝ) / (e : ℝ)) ^ e * (((e : ℝ)) / (d : ℝ)) ^ d
+        = (((e : ℝ)) / (d : ℝ)) ^ (d - e) := by
+      nth_rewrite 3 [show d = (d - e) + e from (Nat.sub_add_cancel hlt.le).symm]
+      rw [pow_add, ← inv_div, inv_pow,
+        mul_comm (((e : ℝ) / (d : ℝ)) ^ (d - e)) (((e : ℝ) / (d : ℝ)) ^ e),
+        ← mul_assoc, inv_mul_cancel₀ (pow_ne_zero _ (div_ne_zero hepos.ne' hdpos.ne')), one_mul]
+    rw [hfactor]
+    exact pow_le_one₀ hs0 hs1
+
+lemma classFactor_reindex (r : ℕ) :
+    classFactor r = ∏ d ∈ Finset.Ioc 0 r, (((r + 1 - d : ℕ) : ℝ) / (d : ℝ)) ^ d := by
+  unfold classFactor
+  apply Finset.prod_bij (fun d _ => r + 1 - d)
+  · intro d hd
+    obtain ⟨h1, h2⟩ := Finset.mem_Ioc.mp hd
+    exact Finset.mem_Ioc.mpr ⟨by omega, by omega⟩
+  · intro d1 hd1 d2 hd2 h
+    obtain ⟨-, h1⟩ := Finset.mem_Ioc.mp hd1
+    obtain ⟨-, h2⟩ := Finset.mem_Ioc.mp hd2
+    omega
+  · intro e he
+    obtain ⟨h1, h2⟩ := Finset.mem_Ioc.mp he
+    exact ⟨r + 1 - e, Finset.mem_Ioc.mpr ⟨by omega, by omega⟩, by omega⟩
+  · intro d hd
+    obtain ⟨h1, h2⟩ := Finset.mem_Ioc.mp hd
+    have he : r + 1 - (r + 1 - d) = d := by omega
+    rw [he]
+
+lemma classFactor_le_one (r : ℕ) : classFactor r ≤ 1 := by
+  have hnn := classFactor_nonneg r
+  have hsq : (classFactor r) ^ 2 ≤ 1 := by
+    calc (classFactor r) ^ 2
+        = ∏ d ∈ Finset.Ioc 0 r,
+            (((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d)
+              * (((r + 1 - d : ℕ) : ℝ) / (d : ℝ)) ^ d) := by
+          rw [pow_two]
+          nth_rewrite 2 [classFactor_reindex r]
+          unfold classFactor
+          rw [← Finset.prod_mul_distrib]
+      _ ≤ ∏ _d ∈ Finset.Ioc 0 r, (1 : ℝ) :=
+          Finset.prod_le_prod₀ (fun d _ => by positivity) (fun d hd => classFactor_factor_le_one hd)
+      _ = 1 := by simp
+  by_contra hcon
+  push_neg at hcon
+  have h2 := one_lt_pow₀ hcon (show (2 : ℕ) ≠ 0 by norm_num)
+  linarith
+
 /- Integer divided differences rule out dense clusters of near-integer values. -/
 namespace H1Cell
 open H1Divided
 
 def commonDen (u : ℕ → ℕ) (r : ℕ) : ℕ :=
-  ∏ i ∈ Finset.range (r+1), ∏ j ∈ Finset.range (r+1), max 1 (u j-u i)
+  ∏ d ∈ Finset.Ioc 0 r, ∏ i ∈ Finset.range (r+1-d), (u (i+d)-u i)
 
-lemma den_pos (u : ℕ → ℕ) (r : ℕ) : 0 < commonDen u r :=
-  Finset.prod_pos fun i _ => Finset.prod_pos fun j _ => lt_of_lt_of_le (by decide : 0 < 1) (le_max_left _ _)
+lemma den_pos {u : ℕ → ℕ} (hu : StrictMono u) (r : ℕ) : 0 < commonDen u r :=
+  Finset.prod_pos fun d hd => Finset.prod_pos fun i _ =>
+    Nat.sub_pos_of_lt (hu (by have := (Finset.mem_Ioc.mp hd).1; omega))
 
 lemma den_dvd {u : ℕ → ℕ} (hu : StrictMono u) {r i j : ℕ} (hij : i < j) (hj : j ≤ r) :
     u j-u i ∣ commonDen u r := by
-  have hle : 1 ≤ u j-u i := Nat.sub_pos_of_lt (hu hij)
-  have h₁ := Finset.dvd_prod_of_mem (fun b => max 1 (u b-u i))
-    (Finset.mem_range.mpr (by omega : j < r+1))
-  rw [max_eq_right hle] at h₁
-  exact h₁.trans (Finset.dvd_prod_of_mem
-    (fun a => ∏ b ∈ Finset.range (r+1), max 1 (u b-u a)) (Finset.mem_range.mpr (by omega)))
+  have h₁ := Finset.dvd_prod_of_mem (fun b => u (b+(j-i))-u b)
+    (Finset.mem_range.mpr (by omega : i < r+1-(j-i)))
+  rw [Nat.add_sub_cancel' hij.le] at h₁
+  exact h₁.trans (Finset.dvd_prod_of_mem _ (Finset.mem_Ioc.mpr ⟨by omega, by omega⟩))
 
-lemma den_bound {u : ℕ → ℕ} {r M : ℕ} (hM : 1 ≤ M) (hb : ∀ i ≤ r, u i ≤ M) :
-    (commonDen u r)^r ≤ M^((r+1)*(r+1)*r) := by
-  have hrow (i : ℕ) : (∏ j ∈ Finset.range (r+1), max 1 (u j-u i)) ≤ M^(r+1) := calc
-    _ ≤ ∏ _j ∈ Finset.range (r+1), M := Finset.prod_le_prod' (fun j hj =>
-      max_le hM ((Nat.sub_le _ _).trans (hb _ (by have := Finset.mem_range.mp hj; omega))))
-    _ = _ := by simp
-  have hL : commonDen u r ≤ (M^(r+1))^(r+1) := calc
-    _ ≤ ∏ _i ∈ Finset.range (r+1), M^(r+1) := Finset.prod_le_prod' (fun i _ => hrow i)
-    _ = _ := by simp
-  simpa only [←pow_mul] using Nat.pow_le_pow_left hL r
+lemma den_bound {u : ℕ → ℕ} (hu : StrictMono u) {r M : ℕ} (hM : 1 ≤ M)
+    (hb : ∀ i ≤ r, u i ≤ M) :
+    (((commonDen u r : ℕ)) : ℝ)^r
+      ≤ (classFactor r)^r * (M : ℝ)^((r*(r+1)/2)*r) := by
+  have hsumIoc : ∑ d ∈ Finset.Ioc 0 r, (r+1-d) = r*(r+1)/2 := by
+    have hIoc : Finset.Ioc 0 r = Finset.Ico 1 (r+1) := by
+      ext x
+      simp only [Finset.mem_Ioc, Finset.mem_Ico]
+      omega
+    calc ∑ d ∈ Finset.Ioc 0 r, (r+1-d) = ∑ i ∈ Finset.range r, (r-i) := by
+          rw [hIoc, Finset.sum_Ico_eq_sum_range]
+          apply Finset.sum_congr rfl
+          intro i hi
+          have := Finset.mem_range.mp hi
+          omega
+      _ = ∑ i ∈ Finset.range r, (r-1-i+1) :=
+          Finset.sum_congr rfl fun i hi => by
+            have := Finset.mem_range.mp hi
+            omega
+      _ = ∑ j ∈ Finset.range r, (j+1) := Finset.sum_range_reflect (fun j => j+1) r
+      _ = r*(r+1)/2 := by
+          have hrr : r*(r+1) = r*(r-1)+2*r := by
+            rcases Nat.eq_zero_or_pos r with h | h
+            · simp [h]
+            · obtain ⟨r', rfl⟩ := Nat.exists_eq_succ_of_ne_zero h.ne'
+              simp
+              ring
+          simp only [Finset.sum_add_distrib, Finset.sum_range_id, Finset.sum_const,
+            Finset.card_range, smul_eq_mul, mul_one]
+          omega
+  have hprod : ((commonDen u r : ℕ) : ℝ)
+      ≤ ∏ d ∈ Finset.Ioc 0 r, (((d : ℝ) * (M : ℝ)) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d) := by
+    unfold commonDen
+    simp only [Nat.cast_prod]
+    exact Finset.prod_le_prod₀ (fun d _ => Finset.prod_nonneg fun i _ => Nat.cast_nonneg _)
+      (fun d hd => class_prod_le hu hb hd)
+  have halg : ∏ d ∈ Finset.Ioc 0 r, (((d : ℝ) * (M : ℝ)) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d)
+      = classFactor r * (M : ℝ) ^ (r*(r+1)/2) := by
+    unfold classFactor
+    calc ∏ d ∈ Finset.Ioc 0 r, (((d : ℝ) * (M : ℝ)) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d)
+        = ∏ d ∈ Finset.Ioc 0 r,
+            (((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d) * (M : ℝ) ^ (r + 1 - d)) :=
+          Finset.prod_congr rfl fun d _ => by rw [div_pow, mul_pow, div_pow]; ring
+      _ = (∏ d ∈ Finset.Ioc 0 r, ((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d))
+            * ∏ d ∈ Finset.Ioc 0 r, (M : ℝ) ^ (r + 1 - d) := Finset.prod_mul_distrib
+      _ = (∏ d ∈ Finset.Ioc 0 r, ((d : ℝ) / ((r + 1 - d : ℕ) : ℝ)) ^ (r + 1 - d))
+            * (M : ℝ) ^ (r*(r+1)/2) := by rw [Finset.prod_pow_eq_pow_sum, hsumIoc]
+  calc (((commonDen u r : ℕ)) : ℝ)^r
+      ≤ (classFactor r * (M : ℝ) ^ (r*(r+1)/2)) ^ r :=
+        pow_le_pow_left₀ (Nat.cast_nonneg _) (hprod.trans_eq halg) r
+    _ = (classFactor r)^r * (M : ℝ)^((r*(r+1)/2)*r) := by rw [mul_pow, ←pow_mul]
 
 /-- The rounded divided difference either vanishes or has absolute value
 at least the reciprocal of a controlled integer. -/
@@ -654,9 +846,9 @@ theorem impossible {u : ℕ → ℕ} (hu : StrictMono u) {r M : ℕ} (hM : 1 ≤
     (hb : ∀ i ≤ r, u i ≤ M) (f : ℕ → ℝ) (z : ℕ → ℤ) (δ : ℝ)
     (hz : ∀ i ≤ r, |f i - (z i:ℝ)| ≤ δ)
     (lower : 2^r*δ < |dd u f r 0|)
-    (upper : (M:ℝ)^((r+1)*(r+1)*r)*(|dd u f r 0|+2^r*δ) < 1) : False := by
+    (upper : (classFactor r)^r*(M:ℝ)^((r*(r+1)/2)*r)*(|dd u f r 0|+2^r*δ) < 1) : False := by
   let L := commonDen u r
-  have hL : 0 < L := den_pos _ _
+  have hL : 0 < L := den_pos hu _
   have herr := error_bound hu f (fun i => (z i:ℝ)) δ r 0 (by simpa using hz)
   obtain ⟨w,hw⟩ := integral_scaled hu z L r 0 (fun a b ha hab hb => den_dvd hu hab (by omega))
   let v := dd u (fun i => (z i:ℝ)) r 0
@@ -676,9 +868,11 @@ theorem impossible {u : ℕ → ℕ} (hu : StrictMono u) {r M : ℕ} (hM : 1 ≤
     have h := abs_sub (dd u f r 0) (dd u f r 0-v)
     rw [sub_sub_cancel] at h
     linarith
-  have hdb : (L:ℝ)^r ≤ (M:ℝ)^((r+1)*(r+1)*r) := by exact_mod_cast den_bound hM hb
+  have hdb : (L:ℝ)^r ≤ (classFactor r)^r * (M:ℝ)^((r*(r+1)/2)*r) :=
+    den_bound hu hM hb
   rw [←hw,abs_mul,abs_of_pos hLr] at h1
-  exact upper.not_ge (h1.trans (mul_le_mul hdb hvb (abs_nonneg _) (by positivity)))
+  exact upper.not_ge (h1.trans (mul_le_mul hdb hvb (abs_nonneg _)
+    (mul_nonneg (pow_nonneg (classFactor_nonneg r) r) (by positivity))))
 
 private lemma prod_bounds {x : ℕ → ℝ} {n : ℝ} {r : ℕ} (hn : 0 < n)
     (hx : ∀ i ≤ r, n ≤ x i ∧ x i ≤ 2*n) :
@@ -773,7 +967,7 @@ noncomputable def bad (N n H j : ℕ) (δ : ℝ) : Finset ℕ := by
 theorem cell_card {N n a s M r j : ℕ} {δ : ℝ} (hN : 0 < N) (hn : 0 < n)
     (ha : 0 < a) (hs : 0 < s) (hM : 0 < M) (hj : j = 1 ∨ j = 2)
     (lo : 2^r*δ < (N:ℝ)*(s:ℝ)^r/(2*n)^(r+j))
-    (hi : (M:ℝ)^((r+1)*(r+1)*r)*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ) < 1)
+    (hi : (classFactor r)^r*(M:ℝ)^((r*(r+1)/2)*r)*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ) < 1)
     (S : Finset ℕ) (hS : ∀ v ∈ S, v < M ∧ n ≤ a+s*v ∧ a+s*v ≤ 2*n ∧ Near N (a+s*v) j δ) :
     S.card ≤ r := by
   classical
@@ -807,12 +1001,13 @@ theorem cell_card {N n a s M r j : ℕ} {δ : ℝ} (hN : 0 < N) (hn : 0 < n)
   · intro i hi
     simpa only [z,dif_pos hi,f,Nat.cast_add,Nat.cast_mul] using (hall i hi).2.2.2.choose_spec
   · exact lo.trans_le hfb.1
-  · exact lt_of_le_of_lt (mul_le_mul_of_nonneg_left (add_le_add hfb.2 le_rfl) (by positivity)) hi
+  · exact lt_of_le_of_lt (mul_le_mul_of_nonneg_left (add_le_add hfb.2 le_rfl)
+      (mul_nonneg (pow_nonneg (classFactor_nonneg r) r) (by positivity))) hi
 
 theorem bad_card {N n H s M r j : ℕ} {δ : ℝ} (hN : 0 < N) (hn : 0 < n)
     (hH : H ≤ n) (hs : 0 < s) (hM : 0 < M) (hj : j = 1 ∨ j = 2)
     (lo : 2^r*δ < (N:ℝ)*(s:ℝ)^r/(2*n)^(r+j))
-    (hi : (M:ℝ)^((r+1)*(r+1)*r)*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ) < 1) :
+    (hi : (classFactor r)^r*(M:ℝ)^((r*(r+1)/2)*r)*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ) < 1) :
     ((bad N n H j δ).card:ℝ) ≤ r*((H:ℝ)/M+s) := by
   classical
   let A (b v : ℕ) := n+1+b*M*s+v
@@ -937,15 +1132,15 @@ lemma stride_short {n N W T : ℝ} {s r j : ℕ} (hn : 1 ≤ n) (hW : 1 ≤ W)
     _ = n^3*n^r := by rw [pow_add]; ring
   exact (pow_le_pow_iff_left₀ (by positivity) hn'.le hr.ne').mp (le_of_mul_le_mul_left hctrl (pow_pos hn' 3))
 
-def K (r : ℕ) := (r+1)*(r+1)*r
-def B (r : ℕ) := 2*K r+1
+def K (r : ℕ) := (r*(r+1)/2)*r
+def B (r : ℕ) := 3*K r+1
 
 theorem bad_small (D : ℕ) :
-    let r := D+3
+    let r := max D 1
     ∀ᶠ n : ℕ in atTop, ∀ N : ℕ, n^3 ≤ N → N ≤ n^D → ∀ j : ℕ, (j=1 ∨ j=2) →
       ((H1Count.bad N n ⌊H1ShortPrimes.width (B r) n⌋₊ j ((log (n:ℝ))^(B r))⁻¹).card:ℝ)*
         (100*log n) ≤ 2*H1ShortPrimes.width (B r) n := by
-  let r := D+3
+  let r := max D 1
   let k := K r
   let b := B r
   let C : ℝ := 4*(r+1:ℕ)
@@ -958,12 +1153,14 @@ theorem bad_small (D : ℕ) :
   have hnr : 0 < (r:ℝ) := by exact_mod_cast hr
   have cast : Tendsto (fun n : ℕ => (n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
   have logs := tendsto_log_atTop.comp cast
-  filter_upwards [logs.eventually_ge_atTop (max (E+1) (100*(r:ℝ)+1)),eventually_ge_atTop 2,
-    log_power_small (2*k) A hA, log_power_small ((b+1)*r) ((100*(r:ℝ))^r) (by positivity)] with n hlog hn2 hbig hshort
+  filter_upwards [logs.eventually_ge_atTop (100*(r:ℝ)+1),eventually_ge_atTop 2,
+    log_power_small (2*k) A hA, log_power_small ((b+1)*r) ((100*(r:ℝ))^r) (by positivity),
+    ((tendsto_pow_atTop (show k+1 ≠ 0 by omega)).comp logs).eventually_gt_atTop E]
+    with n hlog hn2 hbig hshort hEpow
   intro N hlo hhi j hj
   let L := log (n:ℝ)
-  change max (E+1) (100*(r:ℝ)+1) ≤ L at hlog
-  have hL1 : 1 ≤ L := by have := (le_max_right (E+1) (100*(r:ℝ)+1)).trans hlog; linarith
+  change 100*(r:ℝ)+1 ≤ L at hlog
+  have hL1 : 1 ≤ L := by linarith
   have hL : 0<L := by linarith
   have hn : 1 ≤ (n:ℝ) := by exact_mod_cast (show 1≤n by omega)
   have hn' : (0:ℝ)<n := by linarith
@@ -1004,10 +1201,11 @@ theorem bad_small (D : ℕ) :
     have hh : C*W*2^r*2^(r+j)*2^r ≤ E*L^(2*k) := calc
       _ ≤ C*(2^k*L^(2*k))*2^r*2^(r+2)*2^r := by gcongr
       _ = _ := by dsimp [E]; ring
-    have hEb : E<L := by have := (le_max_left (E+1) (100*(r:ℝ)+1)).trans hlog; linarith
-    change _ < L^(2*k+1)
-    rw [pow_succ]
-    exact hh.trans_lt (by simpa only [pow_succ L (2*k),mul_comm] using mul_lt_mul_of_pos_right hEb (pow_pos hL (2*k)))
+    have hEb : E<L^(k+1) := hEpow
+    change _ < L^(3*k+1)
+    calc _ ≤ E*L^(2*k) := hh
+      _ < L^(k+1)*L^(2*k) := mul_lt_mul_of_pos_right hEb (pow_pos hL (2*k))
+      _ = L^(3*k+1) := by rw [← pow_add]; congr 1; ring
   have hfactor : 0 < C*W*2^r := by positivity
   have hlow : 2^r*δ < (N:ℝ)*(s:ℝ)^r/(2*n)^(r+j) := by
     have hy : 2^(r+j)*(2^r*δ)<y := by
@@ -1031,11 +1229,19 @@ theorem bad_small (D : ℕ) :
   have hupper : W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ)<1 := by
     have hz : W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)) = C*W*y/4 := by dsimp [C,y]; ring
     rw [mul_add,hz]; linarith
+  have hupper_cf : (classFactor r)^r*W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ)<1 := by
+    have hF1 : (classFactor r)^r ≤ 1 :=
+      pow_le_one₀ (classFactor_nonneg r) (classFactor_le_one r)
+    calc (classFactor r)^r*W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ)
+        = (classFactor r)^r*(W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ)) := by ring
+      _ ≤ 1*(W*((r+1:ℕ)*((N:ℝ)*(s:ℝ)^r)/(n:ℝ)^(r+j)+2^r*δ)) :=
+          mul_le_mul_of_nonneg_right hF1 (by positivity)
+      _ < 1 := by simpa using hupper
   let w := H1ShortPrimes.width b n
   have hwidth : w ≤ n := div_le_self hn'.le (one_le_pow₀ hL1)
   have hH : ⌊w⌋₊ ≤ n := Nat.floor_le_of_le hwidth
   have count := H1Count.bad_card (N:=N) (H:=⌊w⌋₊) (n:=n) (s:=s) (M:=M) (r:=r) (j:=j) (δ:=δ)
-    (by exact_mod_cast hN') (by omega) hH hs hM hj hlow hupper
+    (by exact_mod_cast hN') (by omega) hH hs hM hj hlow hupper_cf
   let T := 100*(r:ℝ)*L^(b+1)
   have hT : 0<T := by dsimp [T]; positivity
   have hTn : T^r ≤ n := by simpa only [T,mul_pow,←pow_mul] using hshort
@@ -1047,7 +1253,7 @@ theorem bad_small (D : ℕ) :
       _ = (s:ℝ)*T := by dsimp [T]; rw [pow_succ]; ring
       _ ≤ _ := hsT
   have hcoef : 100*(r:ℝ)*L ≤ M := by
-    have hh := (le_max_right (E+1) (100*(r:ℝ)+1)).trans hlog
+    have hh := hlog
     nlinarith [mul_le_mul_of_nonneg_right (by linarith : 100*(r:ℝ)≤L) hL.le]
   have hMr : (0:ℝ)<M := by exact_mod_cast hM
   have hw : 0<w := by change 0<(n:ℝ)/L^b; positivity
@@ -1119,7 +1325,7 @@ theorem high (D k : ℕ) : ∀ᶠ n : ℕ in atTop, ∀ m : ℕ, n^3 ≤ m+n →
     ∃ P : Finset ℕ, P.card = k ∧ ∀ p ∈ P, p.Prime ∧
       p ∣ (∏ y ∈ Finset.Ioc m (m+n), y) ∧ ¬p^2 ∣ (∏ y ∈ Finset.Ioc m (m+n), y) := by
   classical
-  let b := B (D+3)
+  let b := B (max D 1)
   have cast : Tendsto (fun n : ℕ => (n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
   filter_upwards [H1PrimeSupply.supply b,bad_small D,
     log_power_small (b+1) (100*(k+1:ℕ)) (by positivity),log_power_small b 1 (by norm_num),

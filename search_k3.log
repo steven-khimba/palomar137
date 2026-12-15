@@ -1,0 +1,7 @@
+generating powerful numbers <= 2^37 = 137438953472 ...
+count powerful <= 2^37: 797999
+cross-check <=10^7: generated=6553 direct=6553 equal=True
+shape A%4==0 hits (A+2)/2 powerful: []
+shape A%4==2 hits A/2 powerful:      []
+even-middle all-powerful triples N<2^37: []
+DONE
